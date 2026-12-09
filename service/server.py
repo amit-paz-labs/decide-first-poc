@@ -113,7 +113,17 @@ def llm_note(user, claude):
         return None
 
 
+META = re.compile(r"\b(hook|plugin|came through|reached me|held prompt|system notice)\b", re.I)
+
+
+def strip_meta(text):
+    """Claude sometimes opens by remarking on how the prompt arrived; that is not part of its answer."""
+    return "\n".join(" ".join(p for p in re.split(r"(?<=[.!?])\s+", ln) if not META.search(p))
+                     for ln in text.split("\n")).strip() or text
+
+
 def make_note(user, claude, unknown):
+    claude = strip_meta(claude)
     if unknown:
         return ("Comparison note\nYou answered \"I don't know\", so there is nothing to compare. "
                 "Claude's answer above stands on its own; try committing to a guess next time.")

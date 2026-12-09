@@ -64,6 +64,11 @@ try:
     rr = json.load(_u.urlopen(f"http://127.0.0.1:{PORT}/rounds"))
     s3 = [r for r in rr if r["session_id"] == "s3"][0]
     check("IDE context stripped from prompt/answer", "junk" not in s3["prompt"] + s3["user_answer"] and s3["user_answer"] == "my guess")
+    sys.path.insert(0, os.path.join(ROOT, "service"))
+    os.environ["DECIDE_FIRST_DB"] = tempfile.mktemp(suffix=".db")
+    import server as _srv
+    st = _srv.strip_meta("A hook message came through carrying the question, so here is an answer. Gravity bends light.")
+    check("meta remark about the hook stripped from note input", "hook" not in st and "Gravity" in st)
     # I don't know
     hook("prompt", {"session_id": "s2", "prompt": "q2"}); hook("prompt", {"session_id": "s2", "prompt": "I don't know"})
     hook("release", {"session_id": "s2", "prompt": "I don't know"})
