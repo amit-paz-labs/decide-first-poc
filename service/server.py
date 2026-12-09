@@ -133,7 +133,7 @@ def is_own_turn(prompt):
     return MARKER in prompt or p.startswith("<task-notification") or p.startswith("<system-reminder")
 
 
-CTX_TAGS = re.compile(r"<(ide_selection|ide_opened_file|system-reminder|task-notification)>.*?</\\1>", re.S)
+CTX_TAGS = re.compile(r"<(ide_selection|ide_opened_file|system-reminder|task-notification)>.*?</\1>", re.S)
 CTX_OPEN = re.compile(r"</?(ide_selection|ide_opened_file|system-reminder|task-notification)>")
 
 
