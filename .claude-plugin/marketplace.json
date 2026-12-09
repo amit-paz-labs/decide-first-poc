@@ -1,0 +1,11 @@
+{
+  "name": "human-skills-layer",
+  "owner": { "name": "Amit Paz" },
+  "plugins": [
+    {
+      "name": "decide-first",
+      "source": "./",
+      "description": "POC: make the user state their own answer before Claude answers, keep it out of Claude's context, then show a comparison note."
+    }
+  ]
+}

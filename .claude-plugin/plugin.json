@@ -1,0 +1,6 @@
+{
+  "name": "decide-first",
+  "version": "0.1.0",
+  "description": "POC: user answers first (option A: hold and release), Claude answers independently, a comparison note follows.",
+  "author": { "name": "Amit Paz" }
+}
