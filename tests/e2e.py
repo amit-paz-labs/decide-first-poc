@@ -56,6 +56,8 @@ try:
     # own marker + slash exempt
     rc, out, _ = hook("prompt", {**S, "prompt": "[DECIDE-FIRST RELEASE] x"})
     check("POC-02 own turns pass", out.strip() == "")
+    rc, out, _ = hook("prompt", {**S, "prompt": "<task-notification><summary>Stop hook feedback</summary>[DECIDE-FIRST RELEASE] Why?</task-notification>"})
+    check("wrapped wake-up passes through (no new question)", out.strip() == "")
     # I don't know
     hook("prompt", {"session_id": "s2", "prompt": "q2"}); hook("prompt", {"session_id": "s2", "prompt": "I don't know"})
     hook("release", {"session_id": "s2", "prompt": "I don't know"})

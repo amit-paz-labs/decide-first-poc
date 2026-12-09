@@ -127,10 +127,16 @@ def row(rid):
     return r[0] if r else ""
 
 
+def is_own_turn(prompt):
+    """The wake-up arrives wrapped by Claude Code (e.g. inside <task-notification>), so match anywhere."""
+    p = prompt.lstrip()
+    return MARKER in prompt or p.startswith("<task-notification") or p.startswith("<system-reminder")
+
+
 def on_prompt(d):
     sid, prompt, ts = d["session_id"], d["prompt"], d.get("ts") or time.time()
     s = state.get(sid, {"state": "idle"})
-    if prompt.startswith(MARKER) or (EXEMPT_SLASH and prompt.lstrip().startswith("/")):
+    if is_own_turn(prompt) or (EXEMPT_SLASH and prompt.lstrip().startswith("/")):
         return {"action": "pass"}  # POC-02 exceptions: our own release, commands
     if s["state"] == "awaiting_answer":
         db.execute("UPDATE rounds SET user_answer=?, is_unknown=?, t_answer=? WHERE id=?",
@@ -155,7 +161,7 @@ def on_release(d):
         return {"action": "release", "prompt": p}
     if s["state"] == "awaiting_answer" and row(s["round_id"]) == prompt:
         return {"action": "none"}  # this is the first prompt; nothing to release
-    if prompt.startswith(MARKER) or prompt.lstrip().startswith("/") and EXEMPT_SLASH:
+    if is_own_turn(prompt) or (EXEMPT_SLASH and prompt.lstrip().startswith("/")):
         return {"action": "none"}
     return {"action": "wait"}
 
