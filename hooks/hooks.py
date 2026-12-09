@@ -79,15 +79,31 @@ def do_stop(d):
             "with no additions, edits or other commentary:\n\n" + r["note"]}))
 
 
+def dbg(cmd, d, outcome):
+    """Metadata-only log (no prompt/answer text) to hooks.log next to this script, to debug hook behaviour."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hooks.log"), "a") as f:
+            f.write(json.dumps({"t": round(time.time(), 2), "hook": cmd, "session": str(d.get("session_id", ""))[:8],
+                                "stop_hook_active": d.get("stop_hook_active"),
+                                "prompt_len": len(d.get("prompt") or ""),
+                                "last_msg_len": len(d.get("last_assistant_message") or ""),
+                                "outcome": outcome}) + "\n")
+    except Exception:
+        pass
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    d = {}
     try:
         d = json.load(sys.stdin)
         {"prompt": do_prompt, "release": do_release, "stop": do_stop}[cmd](d)
-    except SystemExit:
+        dbg(cmd, d, "ok")
+    except SystemExit as e:
+        dbg(cmd, d, "exit %s" % e.code)
         raise
-    except Exception:
-        pass  # fail open
+    except Exception as e:
+        dbg(cmd, d, "error: %s" % type(e).__name__)  # fail open
     sys.exit(0)
 
 
