@@ -21,7 +21,7 @@ Then restart Claude Code and send any prompt. Review data: `curl localhost:8765/
 
 ## Config (env vars)
 `DECIDE_FIRST_PORT`, `DECIDE_FIRST_DB`, `DECIDE_FIRST_EXEMPT_SLASH` (default 1: `/commands` skip the question),
-`DECIDE_FIRST_LLM_NOTE=1` + `ANTHROPIC_API_KEY` (note written by an LLM; default is a local heuristic comparer).
+`DECIDE_FIRST_NOTE` = `claude` (default: Claude writes the note after answering, judging right/wrong; no API key) | `llm` (service calls the Anthropic API, needs `ANTHROPIC_API_KEY`) | `heuristic` (crude keyword comparison).
 
 ## Test
 `python3 tests/e2e.py` simulates the hooks against a live service (POC-01..10 except real Claude Code behaviour).

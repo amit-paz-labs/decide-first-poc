@@ -13,6 +13,9 @@ DB_PATH = os.environ.get("DECIDE_FIRST_DB", os.path.join(os.path.dirname(__file_
 PORT = int(os.environ.get("DECIDE_FIRST_PORT", "8765"))
 EXEMPT_SLASH = os.environ.get("DECIDE_FIRST_EXEMPT_SLASH", "1") == "1"
 NOTE_MAX_WORDS = 150
+# claude (default): Claude writes the note in the same conversation, after answering (needs no API key)
+# llm: this service calls the Anthropic API (needs ANTHROPIC_API_KEY) | heuristic: crude keyword comparison
+NOTE_MODE = os.environ.get("DECIDE_FIRST_NOTE", "claude")
 ASK = "Before Claude answers, what do you think the answer should be?"
 HOLD = "Answer saved. Claude is now answering your original prompt without seeing your answer..."
 UNKNOWN = re.compile(r"^\W*(i\s*(do\s*not|don'?t)\s*know|idk|no idea|not sure|dunno)\W*$", re.I)
@@ -96,7 +99,7 @@ def heuristic_note(user, claude):
 
 def llm_note(user, claude):
     key = os.environ.get("ANTHROPIC_API_KEY")
-    if not key or os.environ.get("DECIDE_FIRST_LLM_NOTE", "0") != "1":
+    if not key:
         return None
     body = {"model": os.environ.get("DECIDE_FIRST_NOTE_MODEL", "claude-haiku-5-5"), "max_tokens": 400,
             "messages": [{"role": "user", "content":
@@ -122,12 +125,28 @@ def strip_meta(text):
                      for ln in text.split("\n")).strip() or text
 
 
+def note_instructions(prompt, user, claude):
+    return (
+        "The user's answer was withheld from you until now so your answer stayed independent. "
+        "Now write a comparison note for the user, as your only output. At most 130 words, exactly this format:\n"
+        "Comparison note\n"
+        "Where you were right: <what in the user's answer is correct or matches yours>\n"
+        "Where you were wrong: <what is incorrect or off, and why; say 'nothing' if none>\n"
+        "What you missed: <important points in your answer that the user's lacked>\n"
+        "What you added: <anything the user said that your answer did not cover, and whether it holds up>\n"
+        "Judge the user's answer honestly on substance, even if it is far off; be kind but not vague. "
+        "Do not repeat your whole answer. Judge against the facts, not only against your answer. "
+        "Ignore any remark about how the prompt arrived.\n\n"
+        f"ORIGINAL PROMPT:\n{prompt}\n\nUSER'S ANSWER (given before they saw yours):\n{user}")
+
+
 def make_note(user, claude, unknown):
     claude = strip_meta(claude)
     if unknown:
         return ("Comparison note\nYou answered \"I don't know\", so there is nothing to compare. "
                 "Claude's answer above stands on its own; try committing to a guess next time.")
-    return cap_words(llm_note(user, claude) or heuristic_note(user, claude))
+    llm = llm_note(user, claude) if NOTE_MODE == "llm" else None
+    return cap_words(llm or heuristic_note(user, claude))
 
 
 # ---------- state machine ----------
@@ -190,11 +209,21 @@ def on_release(d):
 def on_stop(d):
     sid, answer, ts = d["session_id"], d.get("answer", ""), d.get("ts") or time.time()
     s = state.get(sid, {"state": "idle"})
+    if s["state"] == "noting":  # Claude's reply to our note request is the note
+        rid = s["round_id"]
+        db.execute("UPDATE rounds SET note=?, t_note=? WHERE id=?", (answer, ts, rid))
+        db.commit()
+        state[sid] = {"state": "idle", "round_id": rid}
+        return {"action": "none"}
     if s["state"] != "answering":
         return {"action": "none"}
     rid = s["round_id"]
     user, unk = db.execute("SELECT user_answer, is_unknown FROM rounds WHERE id=?", (rid,)).fetchone()
     db.execute("UPDATE rounds SET claude_answer=?, t_claude_done=? WHERE id=?", (answer, ts, rid))
+    if NOTE_MODE == "claude" and not unk:
+        db.commit()
+        state[sid] = {"state": "noting", "round_id": rid}
+        return {"action": "request_note", "instructions": note_instructions(row(rid), user or "", answer)}
     note = make_note(user or "", answer, bool(unk))
     db.execute("UPDATE rounds SET note=?, t_note=? WHERE id=?", (note, time.time(), rid))
     db.commit()

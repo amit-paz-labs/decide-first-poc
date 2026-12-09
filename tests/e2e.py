@@ -5,7 +5,7 @@ import json, os, subprocess, sys, tempfile, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOOK = os.path.join(ROOT, "hooks", "hooks.py")
 PORT = "8799"
-env = dict(os.environ, DECIDE_FIRST_URL=f"http://127.0.0.1:{PORT}")
+env = dict(os.environ, DECIDE_FIRST_URL=f"http://127.0.0.1:{PORT}", DECIDE_FIRST_NOTE="heuristic")
 
 
 def hook(cmd, payload, e=env):
@@ -83,6 +83,29 @@ try:
     check("note rate", json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/stats"))["note_rate"] >= 0.5)
 finally:
     srv.terminate()
+# note written by Claude (default mode): service asks Claude, then stores Claude's reply as the note
+PORT2 = "8798"
+env2 = dict(env, DECIDE_FIRST_URL=f"http://127.0.0.1:{PORT2}")
+srv2 = subprocess.Popen([sys.executable, os.path.join(ROOT, "service", "server.py")],
+    env=dict(env2, DECIDE_FIRST_PORT=PORT2, DECIDE_FIRST_DB=tempfile.mktemp(suffix=".db"), DECIDE_FIRST_NOTE="claude"),
+    stdout=subprocess.DEVNULL)
+time.sleep(1)
+try:
+    import urllib.request
+    C = {"session_id": "c1"}
+    hook("prompt", {**C, "prompt": "What is a black hole?"}, env2)
+    hook("prompt", {**C, "prompt": "a hole in the ground"}, env2)
+    rc, _, err = hook("release", {**C, "prompt": "x"}, env2)
+    rc, out, _ = hook("stop", {**C, "last_assistant_message": "A black hole is a region of space."}, env2)
+    reason = json.loads(out)["reason"]
+    check("claude-mode: Claude asked to write the note with user's answer + judge instructions",
+          "a hole in the ground" in reason and "Where you were wrong" in reason and "130 words" in reason)
+    rc, out, _ = hook("stop", {**C, "stop_hook_active": True,
+                               "last_assistant_message": "Comparison note\nWhere you were right: -"}, env2)
+    r = json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT2}/rounds"))[0]
+    check("claude-mode: Claude's note stored, no loop", out.strip() == "" and r["note"].startswith("Comparison note"))
+finally:
+    srv2.terminate()
 # POC-10: service offline
 dead = dict(env, DECIDE_FIRST_URL="http://127.0.0.1:1")
 for cmd, p in (("prompt", {"session_id": "x", "prompt": "hi"}), ("release", {"session_id": "x", "prompt": "hi"}),

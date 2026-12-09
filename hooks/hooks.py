@@ -71,7 +71,9 @@ def do_stop(d):
     answer = d.get("last_assistant_message") or last_assistant_text(d.get("transcript_path", ""))
     r = call("/stop", {"session_id": d.get("session_id", ""), "answer": answer,
                        "ts": time.time()}, timeout=20)
-    if r.get("action") == "note":
+    if r.get("action") == "request_note":
+        print(json.dumps({"decision": "block", "reason": r["instructions"]}))
+    elif r.get("action") == "note":
         print(json.dumps({"decision": "block", "reason":
             "Display the following comparison note to the user exactly as written, "
             "with no additions, edits or other commentary:\n\n" + r["note"]}))
