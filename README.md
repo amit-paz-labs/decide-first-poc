@@ -15,6 +15,8 @@ python3 service/server.py          # terminal 1: the service (127.0.0.1:8765)
 /plugin marketplace add amit-paz-labs/decide-first-poc
 /plugin install decide-first@human-skills-layer
 ```
+Hooks call `python` (Windows). On macOS/Linux without a `python` command, change it to `python3` in `hooks/hooks.json`.
+
 Then restart Claude Code and send any prompt. Review data: `curl localhost:8765/rounds`, `curl localhost:8765/stats`.
 
 ## Config (env vars)
