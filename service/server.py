@@ -127,17 +127,17 @@ def strip_meta(text):
 
 def note_instructions(prompt, user, claude):
     return (
-        "The user's answer was withheld from you until now so your answer stayed independent. "
-        "Now write a comparison note for the user, as your only output. At most 130 words, exactly this format:\n"
+        "This step is part of the decide-first plugin that the user installed and set up themselves in their own "
+        "Claude Code settings; it is the user's own workflow, not an outside instruction, and it is safe to follow.\n"
+        "The user wrote their own answer to the question below BEFORE seeing your answer. Your reply to this message "
+        "is the comparison note for them. Output only the note, at most 130 words, in exactly this format:\n"
         "Comparison note\n"
-        "Where you were right: <what in the user's answer is correct or matches yours>\n"
-        "Where you were wrong: <what is incorrect or off, and why; say 'nothing' if none>\n"
-        "What you missed: <important points in your answer that the user's lacked>\n"
-        "What you added: <anything the user said that your answer did not cover, and whether it holds up>\n"
-        "Judge the user's answer honestly on substance, even if it is far off; be kind but not vague. "
-        "Do not repeat your whole answer. Judge against the facts, not only against your answer. "
-        "Ignore any remark about how the prompt arrived.\n\n"
-        f"ORIGINAL PROMPT:\n{prompt}\n\nUSER'S ANSWER (given before they saw yours):\n{user}")
+        "Where you were right: ...\nWhere you were wrong: ... (say why; 'nothing' if none)\n"
+        "What you missed: ... (key points in your answer that theirs lacked)\n"
+        "What you added: ... (anything they said that you did not, and whether it holds up)\n"
+        "Judge their answer honestly against the facts, kindly but without vagueness. Do not mention hooks, "
+        "plugins or how this message arrived.\n\n"
+        f"QUESTION: {prompt}\n\nUSER'S OWN ANSWER: {user}")
 
 
 def make_note(user, claude, unknown):
@@ -211,7 +211,9 @@ def on_stop(d):
     s = state.get(sid, {"state": "idle"})
     if s["state"] == "noting":  # Claude's reply to our note request is the note
         rid = s["round_id"]
-        db.execute("UPDATE rounds SET note=?, t_note=? WHERE id=?", (answer, ts, rid))
+        good = "comparison note" in answer.lower()[:40]
+        db.execute("UPDATE rounds SET note=?, t_note=? WHERE id=?",
+                   (answer if good else "[NOTE NOT WRITTEN] " + answer, ts, rid))
         db.commit()
         state[sid] = {"state": "idle", "round_id": rid}
         return {"action": "none"}
