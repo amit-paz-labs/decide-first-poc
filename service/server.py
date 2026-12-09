@@ -133,11 +133,22 @@ def is_own_turn(prompt):
     return MARKER in prompt or p.startswith("<task-notification") or p.startswith("<system-reminder")
 
 
+CTX_TAGS = re.compile(r"<(ide_selection|ide_opened_file|system-reminder|task-notification)>.*?</\\1>", re.S)
+CTX_OPEN = re.compile(r"</?(ide_selection|ide_opened_file|system-reminder|task-notification)>")
+
+
+def clean(text):
+    """Drop context the IDE/harness attaches to prompts so we only keep what the user typed."""
+    c = CTX_OPEN.sub("", CTX_TAGS.sub("", text)).strip()
+    return c or text
+
+
 def on_prompt(d):
     sid, prompt, ts = d["session_id"], d["prompt"], d.get("ts") or time.time()
     s = state.get(sid, {"state": "idle"})
     if is_own_turn(prompt) or (EXEMPT_SLASH and prompt.lstrip().startswith("/")):
         return {"action": "pass"}  # POC-02 exceptions: our own release, commands
+    prompt = clean(prompt)
     if s["state"] == "awaiting_answer":
         db.execute("UPDATE rounds SET user_answer=?, is_unknown=?, t_answer=? WHERE id=?",
                    (prompt, int(bool(UNKNOWN.match(prompt))), ts, s["round_id"]))
